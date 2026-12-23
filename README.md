@@ -59,8 +59,9 @@ Para no tener que pegarlo, escribe el enlace en `HOJA_POR_DEFECTO`, al principio
 - **Falladas:** entran las que respondes mal y las que se quedan sin tiempo en el modo por pregunta. Las que dejas en blanco no entran. Solo salen al acertarlas en «Repasar falladas».
 - **Nota:** aciertos entre preguntas, sobre 10. Los fallos no restan y las que dejas en blanco cuentan como no acertadas. En modo infinito solo cuentan las respondidas.
 - **Test a medias:** si cierras la app, puedes continuarlo después.
-- **Los datos están solo en el teléfono:** si borras los datos del navegador o desinstalas la app, se pierde el historial de fallos.
-- **Cambios en el código:** aparecen la segunda vez que abres la app. Si añades archivos nuevos, inclúyelos en la lista de `sw.js`.
+- **Historial de respuestas:** en Ajustes puedes descargar un CSV con cada respuesta: fecha, tema, pregunta, opciones, la que marcaste, el resultado (`acierto`, `fallo`, `sin tiempo`, `en blanco`) y los segundos. Las filas `fallo anterior` son fallos de antes de existir el historial, sin fecha ni opción marcada.
+- **Los datos están solo en el teléfono:** si borras los datos del navegador o desinstalas la app, se pierden las falladas y el historial.
+- **Cambios en el código:** aparecen la segunda vez que abres la app con conexión. Si añades archivos nuevos, inclúyelos en la lista de `sw.js`.
 
 ## Archivos
 

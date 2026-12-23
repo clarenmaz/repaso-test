@@ -1,6 +1,6 @@
 // Service Worker: guarda la aplicación en el teléfono para que abra sin conexión.
 // Las preguntas de Google Sheets no pasan por aquí: app.js guarda su propia copia.
-const CACHE = 'repaso-test-v1';
+const CACHE = 'repaso-test-v2';
 const ARCHIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'preguntas_ejemplo.csv',
   'katex.min.js', 'katex.min.css', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'

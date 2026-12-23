@@ -169,13 +169,22 @@
   </form>
 
   <section class="tarjeta">
+    <h2>Historial de respuestas</h2>
+    <p id="txt-historial" role="status"></p>
+    <p class="suave">Se guarda en este dispositivo. Descarga una copia de vez en cuando.</p>
+    <button id="h-descargar" type="button" class="btn principal">Descargar historial</button>
+    <button id="h-compartir" type="button" class="btn">Compartir</button>
+    <button id="h-borrar" type="button" class="enlace">Borrar historial</button>
+  </section>
+
+  <section class="tarjeta">
     <h2>Preguntas falladas</h2>
     <div class="paso">
       <label for="n-retirar">Aciertos seguidos para retirar una pregunta</label>
       <span class="contador"><button type="button" data-paso="-1" data-de="n-retirar" aria-label="Uno menos">−</button><input id="n-retirar" type="number" inputmode="numeric" min="1" max="10"><button type="button" data-paso="1" data-de="n-retirar" aria-label="Uno más">+</button></span>
     </div>
     <p class="suave">Solo cuentan los aciertos en «Repasar falladas».</p>
-    <button id="borrar" type="button" class="btn rojo">Borrar historial de fallos</button>
+    <button id="borrar" type="button" class="btn rojo">Vaciar falladas</button>
   </section>
 </main>
 
