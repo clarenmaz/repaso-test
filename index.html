@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Repaso test</title>
+  <meta name="description" content="Repasa teoría con preguntas tipo test desde tu hoja de Google.">
+  <meta name="theme-color" content="#f3f5f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#12181c" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-title" content="Repaso test">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="katex.min.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ INICIO / CONFIGURACIÓN ============ -->
+<main id="p-inicio" class="pantalla" hidden>
+  <header class="cabecera">
+    <div>
+      <h1>Repaso test</h1>
+      <p id="estado-datos" class="suave" role="status">Cargando preguntas…</p>
+    </div>
+    <button id="ir-ajustes" class="btn-icono" type="button" aria-label="Ajustes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+    </button>
+  </header>
+
+  <div id="aviso-demo" class="aviso" hidden>
+    <p>Estás usando las preguntas de ejemplo.</p>
+    <button id="conectar" type="button" class="enlace">Conectar mi hoja</button>
+  </div>
+
+  <section id="reanudar" class="tarjeta fila" hidden>
+    <div><h2>Test a medias</h2><p id="reanudar-txt" class="suave"></p></div>
+    <div class="acciones">
+      <button id="reanudar-no" type="button" class="btn">Descartar</button>
+      <button id="reanudar-si" type="button" class="btn principal">Continuar</button>
+    </div>
+  </section>
+
+  <section class="tarjeta fila falladas">
+    <div><h2>Falladas: <span id="n-falladas">0</span></h2><p id="txt-falladas" class="suave"></p></div>
+    <div class="acciones"><button id="repasar" type="button" class="btn rojo">Repasar falladas</button></div>
+  </section>
+
+  <form id="config">
+    <fieldset>
+      <legend>Temas</legend>
+      <button id="todos" type="button" class="enlace en-leyenda">Quitar todos</button>
+      <div id="temas" class="lista"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Número de preguntas</legend>
+      <div class="segmentos">
+        <label><input type="radio" name="cantidad" value="10"><span>10</span></label>
+        <label><input type="radio" name="cantidad" value="20"><span>20</span></label>
+        <label><input type="radio" name="cantidad" value="30"><span>30</span></label>
+        <label><input type="radio" name="cantidad" value="otra"><span>Otro</span></label>
+        <label><input type="radio" name="cantidad" value="infinito"><span>Infinito</span></label>
+      </div>
+      <div id="caja-otra" class="paso" hidden>
+        <label for="n-otra">Preguntas</label>
+        <span class="contador"><button type="button" data-paso="-5" data-de="n-otra" aria-label="Cinco menos">−</button><input id="n-otra" type="number" inputmode="numeric" min="1" max="500"><button type="button" data-paso="5" data-de="n-otra" aria-label="Cinco más">+</button></span>
+      </div>
+      <p id="ayuda-cantidad" class="suave ayuda"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Tiempo</legend>
+      <div class="segmentos">
+        <label><input type="radio" name="tiempo" value="no"><span>Sin límite</span></label>
+        <label><input type="radio" name="tiempo" value="total"><span>Total</span></label>
+        <label><input type="radio" name="tiempo" value="pregunta"><span>Por pregunta</span></label>
+      </div>
+      <div id="caja-total" class="paso" hidden>
+        <label for="n-total">Minutos para todo el test</label>
+        <span class="contador"><button type="button" data-paso="-5" data-de="n-total" aria-label="Cinco menos">−</button><input id="n-total" type="number" inputmode="numeric" min="1" max="300"><button type="button" data-paso="5" data-de="n-total" aria-label="Cinco más">+</button></span>
+      </div>
+      <div id="caja-pregunta" class="paso" hidden>
+        <label for="n-pregunta">Segundos por pregunta</label>
+        <span class="contador"><button type="button" data-paso="-15" data-de="n-pregunta" aria-label="Quince menos">−</button><input id="n-pregunta" type="number" inputmode="numeric" min="5" max="900"><button type="button" data-paso="15" data-de="n-pregunta" aria-label="Quince más">+</button></span>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Corrección</legend>
+      <div class="lista">
+        <label class="opcion-lista"><input type="radio" name="correccion" value="inmediata"><span><b>Inmediata</b><small>Al responder ves si has acertado y por qué.</small></span></label>
+        <label class="opcion-lista"><input type="radio" name="correccion" value="final"><span><b>Al final</b><small>Respondes todo y luego ves la nota y el repaso.</small></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Respuestas</legend>
+      <div class="lista">
+        <label class="opcion-lista"><input id="barajar" type="checkbox"><span><b>Cambiar el orden de las opciones</b><small>Desactívalo si usas opciones como «a y b son correctas».</small></span></label>
+      </div>
+    </fieldset>
+
+    <div class="barra-fija"><button id="empezar" class="btn principal grande" type="submit">Empezar</button></div>
+  </form>
+</main>
+
+<!-- ============ TEST ============ -->
+<main id="p-test" class="pantalla" hidden>
+  <header class="cabecera-test">
+    <button id="salir" type="button" class="btn">Terminar</button>
+    <p id="progreso-txt"></p>
+    <p id="reloj" role="timer" hidden></p>
+    <div class="progreso" aria-hidden="true"><i id="progreso"></i></div>
+  </header>
+  <article>
+    <p id="q-tema" class="tema"></p>
+    <h2 id="q-texto" class="mates" tabindex="-1"></h2>
+    <div id="q-opciones" class="opciones"></div>
+    <div id="q-feedback" class="feedback" role="status"></div>
+  </article>
+  <div class="barra-fija">
+    <button id="anterior" type="button" class="btn grande">Anterior</button>
+    <button id="siguiente" type="button" class="btn principal grande">Siguiente</button>
+  </div>
+</main>
+
+<!-- ============ RESULTADOS ============ -->
+<main id="p-resultados" class="pantalla" hidden>
+  <section class="nota">
+    <p id="r-titulo" class="suave"></p>
+    <p class="cifra"><b id="r-nota"></b><span> / 10</span></p>
+    <div id="r-barra" class="reparto" aria-hidden="true"></div>
+    <p id="r-detalle"></p>
+    <p id="r-falladas" class="suave"></p>
+  </section>
+  <div class="segmentos" id="filtro">
+    <label><input type="radio" name="filtro" value="todas" checked><span>Todas</span></label>
+    <label><input type="radio" name="filtro" value="mal"><span>Por repasar</span></label>
+  </div>
+  <div id="r-lista"></div>
+  <div class="barra-fija">
+    <button id="r-repasar" type="button" class="btn grande">Repasar falladas</button>
+    <button id="r-inicio" type="button" class="btn principal grande">Nuevo test</button>
+  </div>
+</main>
+
+<!-- ============ AJUSTES ============ -->
+<main id="p-ajustes" class="pantalla" hidden>
+  <header class="cabecera">
+    <h1>Ajustes</h1>
+    <button id="cerrar-ajustes" type="button" class="btn">Listo</button>
+  </header>
+
+  <form id="form-hoja" class="tarjeta" novalidate>
+    <h2>Mi hoja de Google</h2>
+    <label for="url-hoja" class="suave">Pega el enlace de tu hoja. Tiene que estar compartida con cualquier persona que tenga el enlace.</label>
+    <input id="url-hoja" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/…">
+    <button class="btn principal" type="submit">Guardar y cargar</button>
+    <button id="usar-demo" class="btn" type="button">Usar las de ejemplo</button>
+    <p id="res-hoja" class="res-hoja" role="status"></p>
+    <ul id="avisos-hoja" class="avisos-hoja"></ul>
+    <details>
+      <summary>Columnas que debe tener la hoja</summary>
+      <p>La primera fila lleva estos nombres:</p>
+      <p><code>id, tema, pregunta, opcion_a, opcion_b, opcion_c, opcion_d, correcta, explicacion</code></p>
+      <p>En <code>correcta</code> va solo la letra: a, b, c o d. Las opciones c y d pueden quedar vacías. Las fórmulas se escriben en LaTeX entre signos de dólar, por ejemplo <code>$\beta_1(K)$</code>.</p>
+    </details>
+  </form>
+
+  <section class="tarjeta">
+    <h2>Preguntas falladas</h2>
+    <div class="paso">
+      <label for="n-retirar">Aciertos seguidos para retirar una pregunta</label>
+      <span class="contador"><button type="button" data-paso="-1" data-de="n-retirar" aria-label="Uno menos">−</button><input id="n-retirar" type="number" inputmode="numeric" min="1" max="10"><button type="button" data-paso="1" data-de="n-retirar" aria-label="Uno más">+</button></span>
+    </div>
+    <p class="suave">Solo cuentan los aciertos en «Repasar falladas».</p>
+    <button id="borrar" type="button" class="btn rojo">Borrar historial de fallos</button>
+  </section>
+</main>
+
+<dialog id="dialogo">
+  <h2 id="d-titulo"></h2>
+  <p id="d-texto"></p>
+  <div class="acciones">
+    <button id="d-no" type="button" class="btn"></button>
+    <button id="d-si" type="button" class="btn principal"></button>
+  </div>
+</dialog>
+
+<noscript>Esta aplicación necesita JavaScript.</noscript>
+<script src="katex.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
