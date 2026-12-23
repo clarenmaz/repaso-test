@@ -415,7 +415,7 @@ const acertada = it => it.resp !== null && it.resp === it.q.correcta;
 
 function nuevoItem(q) {
   const orden = q.opciones.map((_, i) => i);
-  return { q, orden: sesion.barajar ? mezclar(orden) : orden, resp: null, agotada: false, corregida: false, apuntada: false };
+  return { q, orden: sesion.barajar ? mezclar(orden) : orden, resp: null, agotada: false, corregida: false, apuntada: false, pasada: false, ms: 0 };
 }
 
 function empezar({ modo, infinito, base, n }) {
@@ -423,7 +423,7 @@ function empezar({ modo, infinito, base, n }) {
     modo, infinito, correccion: config.correccion, barajar: config.barajar,
     tiempo: config.tiempo,
     limite: config.tiempo === 'total' ? config.minutos * 60000 : config.segundos * 1000,
-    restante: 0, items: [], pos: 0,
+    restante: 0, items: [], pos: 0, inicio: Date.now(),
     temas: infinito ? [...new Set(base.map(p => p.tema))] : null, mazo: []
   };
   sesion.restante = sesion.limite;
@@ -456,10 +456,21 @@ function entrarEnTest() {
   abrir('p-test');
   pintarPregunta();
   arrancarReloj();
+  contarTiempo();
+}
+
+/* Suma a la pregunta en pantalla el tiempo que se tiene delante, sin contar la app en segundo plano. */
+let desde = 0;
+function contarTiempo() {
+  if (!sesion) { desde = 0; return; }
+  const it = sesion.items[sesion.pos], ahora = Date.now();
+  if (desde) it.ms = (it.ms || 0) + ahora - desde;
+  desde = !it.corregida && document.visibilityState === 'visible' ? ahora : 0;
 }
 
 function guardarSesion() {
   if (!sesion) return;
+  contarTiempo();
   if (sesion.tiempo !== 'no' && finReloj) sesion.restante = Math.max(0, finReloj - Date.now());
   guardar('sesion', sesion);
 }
@@ -503,8 +514,10 @@ function tic() {
 
 /* ---------- Historial de fallos ---------- */
 function apuntar(it) {
-  if (it.apuntada || !contestada(it)) return;
+  if (it.apuntada || !(contestada(it) || it.pasada)) return;
   it.apuntada = true;
+  registrar(it);
+  if (!contestada(it)) return;   // en blanco: queda en el historial, pero no es un fallo
   const id = it.q.id;
   if (!acertada(it)) {
     const f = Object.hasOwn(fallos, id) ? fallos[id] : { veces: 0 };
@@ -514,6 +527,63 @@ function apuntar(it) {
     if (fallos[id].racha >= config.retirar) delete fallos[id];
   }
   guardar('fallos', fallos);
+}
+
+/* ---------- Historial de respuestas ----------
+   'historial': una entrada corta por respuesta. 'catalogo': el texto de cada pregunta tal como era
+   al responderla, para que el historial se entienda aunque luego cambies la hoja. */
+function clavePregunta(q) {
+  return q.id + '|' + huella(JSON.stringify([q.tema, q.pregunta, q.opciones, q.correcta]));
+}
+function registrar(it) {
+  const clave = clavePregunta(it.q);
+  const catalogo = leer('catalogo', {});
+  if (!Object.hasOwn(catalogo, clave)) {
+    const { id, tema, pregunta, opciones, correcta } = it.q;
+    catalogo[clave] = { id, tema, pregunta, opciones, correcta };
+    if (!guardar('catalogo', catalogo)) { historialLleno = true; return; }
+  }
+  const historial = leer('historial', []);
+  historial.push({
+    t: it.t || Date.now(), s: sesion.inicio || 0, p: clave, r: it.resp,
+    e: acertada(it) ? 'acierto' : it.resp !== null ? 'fallo' : it.agotada ? 'sin tiempo' : 'en blanco',
+    seg: Math.round((it.ms || 0) / 1000),
+    m: sesion.modo, c: sesion.correccion, l: sesion.tiempo
+  });
+  historialLleno = !guardar('historial', historial);
+}
+let historialLleno = false;
+
+/* La primera vez que se abre esta versión, rescata los fallos que ya había (sin fecha ni opción marcada). */
+if (leer('historial', null) === null) {
+  guardar('previos', Object.fromEntries(Object.entries(fallos).map(([id, f]) => [id, f.veces || 1])));
+  guardar('historial', []);
+}
+
+const COLUMNAS_HISTORIAL = ['fecha', 'test', 'modo', 'correccion', 'tiempo', 'id', 'tema', 'pregunta',
+  'opcion_a', 'opcion_b', 'opcion_c', 'opcion_d', 'correcta', 'marcada', 'resultado', 'segundos'];
+function fechaLocal(ms) {
+  if (!ms) return '';
+  const d = new Date(ms), dos = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}:${dos(d.getSeconds())}`;
+}
+function historialCsv() {
+  const catalogo = leer('catalogo', {});
+  const datos = q => [q.id, q.tema, q.pregunta, ...LETRAS.map((_, i) => q.opciones[i] || ''), LETRAS[q.correcta] || ''];
+  const filas = [COLUMNAS_HISTORIAL];
+  for (const [id, veces] of Object.entries(leer('previos', {}))) {
+    const q = preguntas.find(p => p.id === id) || { id, tema: '', pregunta: '', opciones: [], correcta: -1 };
+    for (let i = 0; i < veces; i++) filas.push(['', '', '', '', '', ...datos(q), '', 'fallo anterior', '']);
+  }
+  for (const h of leer('historial', [])) {
+    filas.push([fechaLocal(h.t), fechaLocal(h.s), h.m, h.c, h.l, ...datos(catalogo[h.p]),
+      h.r === null ? '' : LETRAS[h.r], h.e, h.seg]);
+  }
+  const campo = v => /[",\r\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  return '\uFEFF' + filas.map(f => f.map(campo).join(',')).join('\r\n') + '\r\n';
+}
+function ficheroHistorial() {
+  return new File([historialCsv()], `historial-repaso-${fechaLocal(Date.now()).slice(0, 10)}.csv`, { type: 'text/csv' });
 }
 
 /* ---------- Pregunta en pantalla ---------- */
@@ -575,13 +645,16 @@ function responder(orig) {
     corregir(it);
   } else {
     it.resp = it.resp === orig ? null : orig;   // tocar otra vez la deja en blanco
+    it.t = Date.now();
     pintarPregunta();
     guardarSesion();
   }
 }
 
 function corregir(it) {
+  contarTiempo();
   it.corregida = true;
+  it.t = Date.now();
   if (sesion.tiempo === 'pregunta') pararReloj();
   apuntar(it);
   pintarPregunta();
@@ -590,6 +663,8 @@ function corregir(it) {
 }
 
 function irA(pos) {
+  contarTiempo();
+  desde = 0;
   sesion.pos = pos;
   if (sesion.tiempo === 'pregunta') sesion.restante = sesion.limite;
   pintarPregunta();
@@ -606,6 +681,7 @@ function avanzar() {
 }
 
 $('siguiente').onclick = () => {
+  sesion.items[sesion.pos].pasada = true;   // la ha visto y ha decidido seguir
   const ultima = !sesion.infinito && sesion.pos === sesion.items.length - 1;
   // Con tiempo por pregunta no se puede volver atrás, así que no hay nada que confirmar.
   if (ultima && sesion.tiempo !== 'pregunta' && sesion.items.some(i => !contestada(i))) pedirTerminar();
@@ -635,6 +711,7 @@ async function pedirTerminar() {
 function cerrarSesion() {
   pararReloj();
   sesion = null;
+  desde = 0;
   olvidar('sesion');
 }
 
@@ -644,6 +721,7 @@ function cerrarSesion() {
 let resultado = [];
 function terminar(titulo) {
   pararReloj();
+  contarTiempo();
   if ($('dialogo').open) $('dialogo').close('no');
   const s = sesion;
   // En infinito no cuentan las que quedaron sin responder.
@@ -717,6 +795,7 @@ function abrirAjustes() {
   $('res-hoja').textContent = '';
   pintarAvisos();
   pintarBorrar();
+  pintarHistorial();
   abrir('p-ajustes');
 }
 function pintarAvisos() {
@@ -726,8 +805,48 @@ function pintarAvisos() {
 function pintarBorrar() {
   const n = Object.keys(fallos).length;
   $('borrar').disabled = !n;
-  $('borrar').textContent = n ? `Borrar historial de fallos (${n})` : 'No hay fallos guardados';
+  $('borrar').textContent = n ? `Vaciar falladas (${n})` : 'No hay falladas';
 }
+function pintarHistorial() {
+  const h = leer('historial', []);
+  const previos = Object.values(leer('previos', {})).reduce((a, b) => a + b, 0);
+  const hay = h.length + previos > 0;
+  let texto = 'Aún no hay respuestas guardadas.';
+  if (h.length) {
+    const dia = new Date(h[0].t).toLocaleDateString('es', { day: 'numeric', month: 'long' });
+    texto = `${plural(h.length, 'respuesta guardada', 'respuestas guardadas')} desde el ${dia}.`;
+  } else if (previos) texto = 'De momento, solo los fallos que ya tenías.';
+  if (historialLleno) texto = 'No queda espacio y las últimas respuestas no se han guardado. Descarga el historial y después bórralo.';
+  $('txt-historial').textContent = texto;
+  $('txt-historial').classList.toggle('t-mal', historialLleno);
+  $('h-descargar').disabled = !hay;
+  $('h-borrar').hidden = !hay;
+  let comparte = false;
+  try { comparte = Boolean(navigator.canShare && navigator.canShare({ files: [ficheroHistorial()] })); } catch { /* no disponible */ }
+  $('h-compartir').hidden = !hay || !comparte;
+}
+$('h-descargar').onclick = () => {
+  const f = ficheroHistorial(), a = crear('a');
+  a.href = URL.createObjectURL(f);
+  a.download = f.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$('h-compartir').onclick = async () => {
+  try { await navigator.share({ files: [ficheroHistorial()] }); }
+  catch (e) { if (e.name !== 'AbortError') $('txt-historial').textContent = 'No se ha podido compartir. Prueba con Descargar.'; }
+};
+$('h-borrar').onclick = async () => {
+  if (await preguntar('¿Borrar el historial?', 'Se borran todas las respuestas guardadas en este dispositivo. Descárgalo antes si lo quieres conservar. No se puede deshacer.', 'Borrar', 'Cancelar')) {
+    guardar('historial', []);
+    olvidar('catalogo');
+    olvidar('previos');
+    historialLleno = false;
+    pintarHistorial();
+  }
+};
 $('ir-ajustes').onclick = abrirAjustes;
 $('conectar').onclick = abrirAjustes;
 $('cerrar-ajustes').onclick = irInicio;
@@ -755,7 +874,7 @@ $('usar-demo').onclick = () => { $('url-hoja').value = ''; cambiarHoja(''); };
 
 $('borrar').onclick = async () => {
   const n = Object.keys(fallos).length;
-  if (await preguntar('¿Borrar el historial?', `Se olvidarán ${plural(n, 'pregunta fallada', 'preguntas falladas')}. No se puede deshacer.`, 'Borrar', 'Cancelar')) {
+  if (await preguntar('¿Vaciar falladas?', `${n === 1 ? 'Saldrá 1 pregunta' : `Saldrán ${n} preguntas`} de «Repasar falladas». El historial de respuestas se conserva.`, 'Vaciar', 'Cancelar')) {
     fallos = {};
     guardar('fallos', fallos);
     pintarBorrar();
@@ -767,6 +886,7 @@ $('borrar').onclick = async () => {
    ================================================================== */
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') guardarSesion();
+  else contarTiempo();
 });
 if (history.state && history.state.dentro) history.replaceState(null, '');
 pintarInicio();
